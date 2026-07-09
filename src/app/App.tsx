@@ -788,11 +788,16 @@ const LISTINGS: ReviewPost[] = [/*
 function AccommodationPage({ navigateSubmit, approvedAccommodation }: { navigateSubmit: (tab?: SubmitTab) => void; approvedAccommodation: ReviewPost[] }) {
   const [typeF, setTypeF] = useState("All");
   const [areaF, setAreaF] = useState("All");
+  const [selectedListing, setSelectedListing] = useState<ReviewPost | null>(null);
   const types = ["All", "Room Available", "Looking for Room", "Need Roommate", "Sublet"];
   const areas = ["All", ...Array.from(new Set(approvedAccommodation.map(l => l.details.Area).filter(Boolean)))];
   const filtered = approvedAccommodation.filter(l => (typeF === "All" || l.details.Type === typeF) && (areaF === "All" || l.details.Area === areaF));
 
   const typeTag: Record<string, "green" | "blue" | "orange" | "gray"> = { "Room Available": "green", "Looking for Room": "blue", "Need Roommate": "orange", "Sublet": "gray" };
+  const selectedImages = selectedListing ? getPostImages(selectedListing.details) : [];
+  const selectedContact = selectedListing?.details.Contact || "";
+  const selectedEmail = findEmail(selectedContact);
+  const selectedUrl = findUrl(selectedContact);
 
   return (
     <div>
@@ -855,7 +860,13 @@ function AccommodationPage({ navigateSubmit, approvedAccommodation }: { navigate
               const beds = listing.details.Beds || "Room";
               const images = getPostImages(listing.details);
               return (
-              <div key={listing.id} className="motion-card group bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md hover:border-gray-300 transition-all cursor-pointer flex flex-col">
+              <button
+                key={listing.id}
+                type="button"
+                onClick={() => setSelectedListing(listing)}
+                className="motion-card group bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md hover:border-gray-300 transition-all cursor-pointer flex flex-col text-left w-full focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+                aria-label={`View full accommodation details for ${area}`}
+              >
                 {images.length > 0 && (
                   <div className="relative">
                     <img src={images[0]} alt={`${area} accommodation`} className="h-40 w-full object-cover bg-gray-100" />
@@ -872,11 +883,79 @@ function AccommodationPage({ navigateSubmit, approvedAccommodation }: { navigate
                   <span className="text-xs font-bold text-gray-300 group-hover:text-gray-600 transition-colors flex items-center gap-0.5">View <ChevronRight size={11} /></span>
                 </div>
                 </div>
-              </div>
+              </button>
             );})}
           </div>
         )}
       </div>
+
+      {selectedListing && createPortal(
+        <div className="fixed inset-0 z-[70] bg-black/60 p-3 sm:p-6 flex items-end sm:items-center justify-center overflow-y-auto" onClick={() => setSelectedListing(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby={`accommodation-title-${selectedListing.id}`} className="w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="px-5 py-4 sm:px-6 border-b border-gray-100 bg-[#f8f7f2] flex items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <Tag color={typeTag[selectedListing.details.Type] || "gray"}>{selectedListing.details.Type || "Listing"}</Tag>
+                <h3 id={`accommodation-title-${selectedListing.id}`} className="mt-3 text-xl sm:text-2xl font-black text-[#1a1a1a] leading-tight" style={{ fontFamily: "Merriweather, serif" }}>
+                  {formatAccommodationPrice(selectedListing.details.Price || "") || "Contact for price"}
+                </h3>
+                <p className="mt-1 text-sm font-bold text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="inline-flex items-center gap-1"><MapPin size={13} />{selectedListing.details.Area || "Ottawa"}</span>
+                  <span>{selectedListing.details.Beds || selectedListing.details.Type || "Room"}</span>
+                  <span>Available: {selectedListing.details.Available || "Ask poster"}</span>
+                </p>
+              </div>
+              <button onClick={() => setSelectedListing(null)} className="shrink-0 rounded-full border border-gray-200 bg-white p-2 text-gray-500 hover:text-gray-800 hover:border-gray-300" aria-label="Close accommodation details"><X size={18} /></button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              {selectedImages.length > 0 && (
+                <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {selectedImages.map((src, index) => (
+                    <img key={`${selectedListing.id}-photo-${index}`} src={src} alt={`Accommodation photo ${index + 1}`} className={`${index === 0 ? "col-span-2 sm:row-span-2 sm:h-full" : ""} h-36 w-full object-cover rounded-xl border border-gray-200 bg-gray-100`} />
+                  ))}
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-3 mb-5">
+                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+                  <p className="text-[10px] font-black font-mono uppercase tracking-widest text-gray-400">Price</p>
+                  <p className="text-lg font-black text-[#1a1a1a]">{formatAccommodationPrice(selectedListing.details.Price || "") || "Contact"}</p>
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+                  <p className="text-[10px] font-black font-mono uppercase tracking-widest text-gray-400">Area</p>
+                  <p className="text-sm font-black text-[#1a1a1a]">{selectedListing.details.Area || "Ottawa"}</p>
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+                  <p className="text-[10px] font-black font-mono uppercase tracking-widest text-gray-400">Available</p>
+                  <p className="text-sm font-black text-[#1a1a1a]">{selectedListing.details.Available || "Ask poster"}</p>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <section>
+                  <p className="text-[11px] font-black font-mono uppercase tracking-widest text-gray-400 mb-2">Full Details</p>
+                  <p className="text-sm sm:text-base text-gray-700 leading-relaxed whitespace-pre-wrap">{selectedListing.details.Detail || selectedListing.details.Details || "No extra details were provided."}</p>
+                </section>
+
+                <section>
+                  <p className="text-[11px] font-black font-mono uppercase tracking-widest text-gray-400 mb-2">Contact</p>
+                  <p className="text-sm text-gray-700 leading-relaxed break-words whitespace-pre-wrap">{selectedContact || "The poster did not include public contact details."}</p>
+                  <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                    {selectedEmail && <a href={`mailto:${selectedEmail}?subject=${encodeURIComponent(`Accommodation listing on Ottawa Community Hub`)}`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a1a1a] px-4 py-2.5 text-sm font-black text-white hover:bg-[#333]"><Mail size={14} /> Email poster</a>}
+                    {selectedUrl && <a href={selectedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-black text-gray-700 hover:border-gray-300"><ExternalLink size={14} /> Open link</a>}
+                  </div>
+                </section>
+
+                <div className="rounded-xl border border-red-200 bg-red-50 p-4 flex gap-3">
+                  <AlertTriangle size={16} className="text-red-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-red-700 leading-relaxed font-bold">Never send money before viewing and verifying the place. Meet safely, confirm the address, and report suspicious listings.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
@@ -1702,18 +1781,19 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
   const counts = { pending: posts.filter(p => p.status === "pending").length, approved: posts.filter(p => p.status === "approved").length, rejected: posts.filter(p => p.status === "rejected").length, flagged: posts.filter(p => p.flagged && p.status === "pending").length };
   const typeLabel: Record<PostCategory, string> = { job: "Job", accommodation: "Room", news: "News", confession: "Confession", resource: "Resource", contact: "Feedback / Contact" };
   const typeColor: Record<PostCategory, "blue" | "green" | "orange" | "gray"> = { job: "orange", accommodation: "green", news: "blue", confession: "gray", resource: "green", contact: "blue" };
+  const statusTabs = [{ key: "pending", label: "Pending Review", shortLabel: "Pending", icon: Inbox, count: counts.pending }, { key: "approved", label: "Approved", shortLabel: "Approved", icon: BadgeCheck, count: counts.approved }, { key: "rejected", label: "Rejected", shortLabel: "Rejected", icon: Ban, count: counts.rejected }, { key: "all", label: "All Posts", shortLabel: "All", icon: LayoutDashboard, count: posts.length }] as const;
 
   useEffect(() => { if (selected) { const u = posts.find(p => p.id === selected.id); if (u) setSelected(u); } }, [posts]);
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] flex flex-col">
-      <header className="bg-[#1a1a1a] text-white px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#f4f4f5] flex flex-col overflow-x-hidden">
+      <header className="bg-[#1a1a1a] text-white px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <div className="w-8 h-8 bg-white rounded-md flex items-center justify-center overflow-hidden"><img src={logo} alt="Ottawa Community Hub logo" className="h-full w-full" /></div>
-          <span className="text-sm font-black" style={{ fontFamily: "Merriweather, serif" }}>Ottawa Community Hub</span>
+          <span className="text-sm font-black truncate" style={{ fontFamily: "Merriweather, serif" }}>Ottawa Community Hub</span>
           <span className="text-gray-600 text-xs font-bold font-mono hidden sm:inline">/ Admin Panel</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           <div className="flex items-center gap-2"><div className="w-6 h-6 bg-gray-700 rounded-full flex items-center justify-center"><span className="text-xs font-black text-white">A</span></div><span className="text-xs font-bold text-gray-300 hidden sm:inline">Admin</span></div>
           <button onClick={onLogout} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-white transition-colors cursor-pointer border border-gray-700 hover:border-gray-500 px-2.5 py-1.5 rounded"><LogOut size={12} /> Sign out</button>
         </div>
@@ -1723,7 +1803,7 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
         <aside className="w-52 bg-white border-r border-gray-200 hidden md:flex flex-col py-6 shrink-0">
           <nav className="flex flex-col gap-0.5 px-3">
             <p className="text-[10px] font-black font-mono uppercase tracking-widest text-gray-400 px-2 mb-2">Dashboard</p>
-            {([{ key: "pending", label: "Pending Review", icon: Inbox, count: counts.pending }, { key: "approved", label: "Approved", icon: BadgeCheck, count: counts.approved }, { key: "rejected", label: "Rejected", icon: Ban, count: counts.rejected }, { key: "all", label: "All Posts", icon: LayoutDashboard, count: posts.length }] as const).map(({ key, label, icon: Icon, count }) => (
+            {statusTabs.map(({ key, label, icon: Icon, count }) => (
               <button key={key} onClick={() => setView(key)} className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors text-left font-bold ${view === key ? "bg-[#1a1a1a] text-white" : "text-gray-600 hover:bg-gray-50"}`}>
                 <span className="flex items-center gap-2"><Icon size={14} />{label}</span>
                 <span className={`text-[11px] font-black font-mono px-1.5 py-0.5 rounded ${view === key ? "bg-white/20 text-white" : "bg-gray-100 text-gray-500"}`}>{count}</span>
@@ -1733,14 +1813,26 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
           </nav>
         </aside>
 
-        <main className="flex-1 overflow-auto p-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <main className="flex-1 overflow-auto p-4 sm:p-6 min-w-0">
+          <div className="md:hidden mb-4 -mx-1 overflow-x-auto pb-1">
+            <div className="flex min-w-max gap-2 px-1">
+              {statusTabs.map(({ key, shortLabel, icon: Icon, count }) => (
+                <button key={key} onClick={() => setView(key)} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-black transition-colors ${view === key ? "border-[#1a1a1a] bg-[#1a1a1a] text-white" : "border-gray-200 bg-white text-gray-600"}`}>
+                  <Icon size={14} />
+                  {shortLabel}
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${view === key ? "bg-white/20 text-white" : "bg-gray-100 text-gray-500"}`}>{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             {[{ label: "Pending", value: counts.pending, sub: "awaiting review", color: "text-amber-600", border: "border-amber-200 bg-amber-50" }, { label: "Approved", value: counts.approved, sub: "live on site", color: "text-emerald-600", border: "border-emerald-200 bg-emerald-50" }, { label: "Rejected", value: counts.rejected, sub: "removed", color: "text-red-600", border: "border-red-200 bg-red-50" }, { label: "Flagged", value: counts.flagged, sub: "need attention", color: "text-red-700", border: "border-red-300 bg-red-100" }].map(({ label, value, sub, color, border }) => (
-              <div key={label} className={`bg-white border rounded-xl px-5 py-4 ${border}`}>
+              <button key={label} type="button" onClick={() => { if (label === "Pending" || label === "Approved" || label === "Rejected") setView(label.toLowerCase() as "pending" | "approved" | "rejected"); }} className={`bg-white border rounded-xl px-3 sm:px-5 py-4 text-left ${border} ${label === "Flagged" ? "" : "cursor-pointer hover:shadow-sm"}`}>
                 <p className={`text-2xl font-black ${color}`}>{value}</p>
                 <p className="text-xs font-black text-gray-700">{label}</p>
                 <p className="text-[11px] font-bold text-gray-400 font-mono">{sub}</p>
-              </div>
+              </button>
             ))}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -1759,11 +1851,11 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
           <div className="flex flex-col gap-3">
             {filtered.length === 0 && <div className="bg-white border border-gray-200 rounded-xl py-16 text-center"><Inbox size={28} className="text-gray-300 mx-auto mb-3" /><p className="text-sm font-bold text-gray-400">No posts in this category.</p></div>}
             {filtered.map(post => (
-              <div key={post.id} onClick={() => setSelected(post)} className={`bg-white border rounded-xl px-5 py-4 cursor-pointer hover:shadow-sm transition-all flex items-start gap-4 ${post.flagged && post.status === "pending" ? "border-red-200 bg-red-50/40" : "border-gray-200 hover:border-gray-300"}`}>
+              <button key={post.id} type="button" onClick={() => setSelected(post)} className={`bg-white border rounded-xl px-4 sm:px-5 py-4 cursor-pointer hover:shadow-sm transition-all flex items-start gap-3 sm:gap-4 text-left w-full ${post.flagged && post.status === "pending" ? "border-red-200 bg-red-50/40" : "border-gray-200 hover:border-gray-300"}`}>
                 <div className="shrink-0 mt-0.5"><Tag color={typeColor[post.type]}>{typeLabel[post.type]}</Tag></div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <p className="text-sm font-black text-[#1a1a1a] truncate" style={{ fontFamily: "Merriweather, serif" }}>{post.title}</p>
+                    <p className="text-sm font-black text-[#1a1a1a] break-words sm:truncate" style={{ fontFamily: "Merriweather, serif" }}>{post.title}</p>
                     {post.flagged && <span className="flex items-center gap-1 text-[10px] font-black font-mono text-red-600 bg-red-100 border border-red-200 px-1.5 py-0.5 rounded"><AlertTriangle size={9} /> FLAGGED</span>}
                   </div>
                   <p className="text-xs font-bold text-gray-400 font-mono">Submitted: {post.submittedAt}</p>
@@ -1771,15 +1863,15 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
                 </div>
                 <div className="shrink-0"><StatusBadge status={post.status} /></div>
                 <ChevronRight size={15} className="text-gray-300 shrink-0 mt-1" />
-              </div>
+              </button>
             ))}
           </div>
         </main>
       </div>
 
       {selected && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setSelected(null)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto" onClick={() => setSelected(null)}>
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
             <div className={`px-6 py-4 border-b border-gray-100 flex items-start justify-between gap-3 ${selected.flagged ? "bg-red-50" : "bg-gray-50"}`}>
               <div>
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -1791,7 +1883,7 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
               </div>
               <button onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-600 cursor-pointer shrink-0 mt-0.5"><X size={18} /></button>
             </div>
-            <div className="px-6 py-5 max-h-72 overflow-y-auto">
+            <div className="px-5 sm:px-6 py-5 min-h-0 flex-1 overflow-y-auto">
               <p className="text-[11px] font-black font-mono uppercase tracking-widest text-gray-400 mb-3">Submission Details</p>
               {getPostImages(selected.details).length > 0 && (
                 <div className="mb-4 grid grid-cols-2 gap-2">
@@ -1810,7 +1902,7 @@ function AdminDashboard({ posts, onDecide, onDelete, onLogout }: { posts: Review
                 {selected.status === "approved" && <span className="text-xs font-black text-emerald-600 font-mono ml-1">- Live on site</span>}
               </div>
             )}
-            <div className="px-6 py-4 border-t border-gray-100 bg-white flex flex-col sm:flex-row gap-3">
+            <div className="px-5 sm:px-6 py-4 border-t border-gray-100 bg-white flex flex-col sm:flex-row gap-3 shrink-0">
               <button onClick={() => decide(selected.id, "approved")} disabled={selected.status === "approved"} className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 text-white py-2.5 rounded-lg text-sm font-black hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"><CheckSquare size={15} /> Approve & Publish</button>
               <button onClick={() => decide(selected.id, "rejected")} disabled={selected.status === "rejected"} className="flex-1 flex items-center justify-center gap-2 bg-red-600 text-white py-2.5 rounded-lg text-sm font-black hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"><XSquare size={15} /> Reject & Remove</button>
               <button onClick={() => remove(selected.id)} className="flex-1 flex items-center justify-center gap-2 border border-red-200 bg-white text-red-600 py-2.5 rounded-lg text-sm font-black hover:bg-red-50 transition-colors cursor-pointer"><Trash2 size={15} /> Delete</button>
