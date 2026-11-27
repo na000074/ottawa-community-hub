@@ -1143,29 +1143,6 @@ function SubmitPage({ initialTab, onSubmitPost }: { initialTab: SubmitTab; onSub
 
   const now = () => { const d = new Date(); return `${d.toLocaleDateString("en-CA", { month: "short", day: "numeric" })}, ${d.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })}`; };
 
-  const handleRoomImages = async (files?: FileList | null) => {
-    setSubmitError("");
-    const remainingSlots = Math.max(0, 5 - roomImages.length);
-    const selectedFiles = Array.from(files || []).slice(0, remainingSlots);
-    if (selectedFiles.length === 0) return;
-    if (selectedFiles.some(file => !file.type.startsWith("image/"))) {
-      setSubmitError("Please upload an image file.");
-      return;
-    }
-    if (selectedFiles.some(file => file.size > MAX_ROOM_IMAGE_BYTES)) {
-      setSubmitError("Each original photo must be 25MB or smaller.");
-      return;
-    }
-    try {
-      const compressed: string[] = [];
-      for (const file of selectedFiles) {
-        compressed.push(await compressImage(file));
-      }
-      setRoomImages(current => [...current, ...compressed].slice(0, 5));
-    } catch {
-      setSubmitError("Images could not be processed. Please try different photos.");
-    }
-  };
 
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1228,7 +1205,7 @@ function SubmitPage({ initialTab, onSubmitPost }: { initialTab: SubmitTab; onSub
       setNewsHeadline(""); setNewsCategory("Transit"); setNewsDetails(""); setNewsSource("");
     } else if (tab === "accommodation") {
       const suspicious = ["deposit before viewing", "e-transfer", "wire transfer", "send money", "keys by mail", "western union", "crypto", "gift card", "application fee", "viewing fee"].some(kw => [roomDetails, roomContact].join(" ").toLowerCase().includes(kw));
-      await onSubmitPost({ id: `a${Date.now()}`, type: "accommodation", title: `${roomType} - ${roomArea || "Ottawa"}`, submittedAt: now(), status: "pending", flagged: suspicious, details: { Type: roomType, Price: formatAccommodationPrice(roomPrice), Area: roomArea, Beds: roomType, Detail: roomDetails, Available: "Ask poster", Contact: roomContact, Image: roomImages[0] || "", Images: JSON.stringify(roomImages) } });
+      await onSubmitPost({ id: `a${Date.now()}`, type: "accommodation", title: `${roomType} - ${roomArea || "Ottawa"}`, submittedAt: now(), status: "pending", flagged: suspicious, details: { Type: roomType, Price: formatAccommodationPrice(roomPrice), Area: roomArea, Beds: roomType, Detail: roomDetails, Available: "Ask poster", Contact: roomContact } });
       setRoomType("Room Available"); setRoomPrice(""); setRoomArea(""); setRoomDetails(""); setRoomContact(""); setRoomImages([]);
     } else if (tab === "confession") {
       const unsafe = ["phone", "address", "full name", "kill", "dox", "instagram is", "snapchat is", "works at", "lives at"].some(kw => confessionText.toLowerCase().includes(kw));
@@ -1337,50 +1314,6 @@ function SubmitPage({ initialTab, onSubmitPost }: { initialTab: SubmitTab; onSub
                 </div>
                 <FF label="Details *" type="textarea" placeholder="Describe the room, rules, utilities, availability date..." value={roomDetails} onChange={setRoomDetails} />
                 <FF label="Contact (optional)" placeholder="Email or phone" value={roomContact} onChange={setRoomContact} />
-                <div className="flex flex-col gap-2">
-                  <label className="text-[11px] font-bold text-gray-500 font-mono uppercase tracking-wider">Photos (optional)</label>
-                  <div className="border border-dashed border-gray-300 rounded-xl bg-[#f8f8f8] p-4 flex flex-col gap-3">
-                    {roomImages.length > 0 ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        {roomImages.map((src, index) => (
-                          <div key={src.slice(0, 48)} className="relative">
-                            <img src={src} alt={`Accommodation preview ${index + 1}`} className="h-32 w-full object-cover rounded-lg border border-gray-200 bg-white" />
-                            <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-black text-white">{index + 1}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="h-28 rounded-lg border border-gray-200 bg-white flex flex-col items-center justify-center text-center">
-                        <Building2 size={22} className="text-gray-300 mb-2" />
-                        <p className="text-xs font-black text-gray-500">Upload room photos</p>
-                        <p className="text-[11px] text-gray-400 mt-1">Up to 5 photos, 25MB each</p>
-                      </div>
-                    )}
-                    {roomImages.length < 5 && (
-                      <label className="min-h-11 rounded-lg border border-gray-300 bg-white px-4 py-3 text-center text-xs font-black text-[#1a1a1a] shadow-sm cursor-pointer hover:border-gray-500 transition-colors">
-                        {roomImages.length > 0 ? `Add more photos (${roomImages.length}/5)` : "Choose photos"}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-                          multiple
-                          className="sr-only"
-                          onChange={e => {
-                            const input = e.currentTarget;
-                            void handleRoomImages(input.files).finally(() => { input.value = ""; });
-                          }}
-                        />
-                      </label>
-                    )}
-                    {roomImages.length === 5 && <p className="text-center text-xs font-bold text-emerald-700">5 photos selected</p>}
-                  </div>
-                  {roomImages.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {roomImages.map((src, index) => (
-                        <button key={`remove-${src.slice(0, 36)}`} type="button" onClick={() => setRoomImages(images => images.filter((_, i) => i !== index))} className="text-xs font-bold text-red-500 hover:text-red-600 cursor-pointer">Remove photo {index + 1}</button>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </>)}
               {tab === "confession" && (<>
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs font-bold text-gray-500 leading-relaxed">
@@ -1702,6 +1635,7 @@ function Footer({ navigate }: { navigate: (p: Page) => void }) {
           <p className="text-xs font-bold text-gray-700 font-mono">Not affiliated with the City of Ottawa.</p>
         </div>
       </div>
+      <nav aria-label="Policies and support" className="flex justify-center gap-5 p-4 text-sm"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Resident Terms</a><a href="/support/">Support</a></nav>
     </footer>
   );
 }
