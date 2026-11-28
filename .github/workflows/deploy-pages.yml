@@ -40,7 +40,9 @@ jobs:
         run: npm run build
 
       - name: Include public policy and support pages
-        run: cp -r public-info/privacy public-info/support public-info/terms public-info/site.css dist/
+        run: |
+          cp -r public-info/privacy public-info/support public-info/terms public-info/site.css dist/
+          cp -r public-info dist/public-info
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
